@@ -83,11 +83,12 @@ class CLITest < Minitest::Test
     worker = good["workers"].first
     [ { schema: 1, at: "x" }, { schema: 1, at: "2026-12-12T10:00:00Z" },
       { schema: 1, at: "2026-12-12T10:00:00Z", threads: {}, shutdown: {}, workers: [] },
-      good.merge("shutdown" => nil), good.merge("workers" => [ 1 ]), good.merge("workers" => {}),
+      good.merge("shutdown" => nil), good.merge("threads" => nil), good.merge("workers" => [ 1 ]), good.merge("workers" => {}),
       good.merge("mode" => 1), good.merge("booted_workers" => "2"),
       good.merge("workers" => [ worker.merge("pss_bytes" => "x") ]),
-      good.merge("workers" => [ worker.merge("rss_bytes" => "x") ]) ].each do |content|
-      File.write(@stats, JSON.generate(content))
+      good.merge("workers" => [ worker.merge("rss_bytes" => "x") ]),
+      JSON.generate(good).sub(/"pss_bytes":\d+/, '"pss_bytes":1e400') ].each do |content|
+      File.write(@stats, content.is_a?(String) ? content : JSON.generate(content))
       @err = StringIO.new
 
       assert_equal 1, run_cli("stats"), content.inspect

@@ -73,9 +73,9 @@ module Dash
             payload["workers"].is_a?(Array) && payload["workers"].all? { |worker| worker?(worker) }
         end
 
-        # Memory is divided for display: it must be a number, or absent.
+        # Memory is divided for display: a whole number of bytes, as the writer emits, or absent.
         def worker?(worker)
-          worker.is_a?(Hash) && %w[pss_bytes rss_bytes].all? { |key| worker[key].nil? || worker[key].is_a?(Numeric) }
+          worker.is_a?(Hash) && %w[pss_bytes rss_bytes].all? { |key| worker[key].nil? || worker[key].is_a?(Integer) }
         end
 
         def timestamp?(value)
