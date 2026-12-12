@@ -52,8 +52,11 @@ module Dash
         def stats(json:, path:)
           path ||= Settings.from_env(@env, log: @err).stats_path
           payload = JSON.parse(File.read(path))
-          return other_schema(path, payload["schema"]) if other_schema?(payload)
-          return not_stats(path) unless stats_file?(payload)
+          if other_schema?(payload)
+            return other_schema(path, payload["schema"]) unless json # --json only re-prints the file
+          elsif !stats_file?(payload)
+            return not_stats(path)
+          end
 
           @out.puts json ? JSON.pretty_generate(payload) : summary(payload)
           0

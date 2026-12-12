@@ -57,11 +57,16 @@ class CLITest < Minitest::Test
   def test_a_newer_schema_is_named_not_misread
     File.write(@stats, JSON.generate(JSON.parse(File.read(@stats)).merge("schema" => 2)))
 
-    [ [ "stats" ], [ "stats", "--json" ] ].each do |argv|
-      @err = StringIO.new
-      assert_equal 1, run_cli(*argv), argv.join(" ")
-      assert_match(/stats\.json has schema 2; this dash-puma reads schema 1/, @err.string)
-    end
+    assert_equal 1, run_cli("stats")
+    assert_match(/stats\.json has schema 2; this dash-puma reads schema 1/, @err.string)
+  end
+
+  # --json only re-prints the file, whatever its schema and shape.
+  def test_json_prints_a_file_of_another_schema_as_it_is
+    File.write(@stats, JSON.generate({ "schema" => 2, "pools" => [] }))
+
+    assert_equal 0, run_cli("stats", "--json")
+    assert_equal({ "schema" => 2, "pools" => [] }, JSON.parse(@out.string))
   end
 
   # JSON reads 1e400 as Infinity, which JSON cannot write back.

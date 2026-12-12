@@ -7,6 +7,7 @@ module Dash
     # take the master down.
     class Reporter
       THREAD_NAME = "dash-puma stats"
+      TEMP_PART = /\.\d+\.\h{12}\.tmp\b/ # StatsWriter's ".<pid>.<hex>.tmp"
 
       # Wires a reporter into a booting Puma: the loop runs in the plugin's
       # background block, which Puma starts in the master only, and it stops on
@@ -69,11 +70,14 @@ module Dash
           failed(e)
         end
 
-        # One line per new kind of failure, not one every tick. By class: the
-        # message names a temp file whose random name changes every tick.
+        # One line per new failure, not one every tick. A message may name a temp
+        # file, whose pid and random part change every tick: those are left out
+        # of the comparison.
         def failed(error)
-          log "[dash-puma] cannot write #{@settings.stats_path}: #{error.class}: #{error.message}" unless error.class == @failure
-          @failure = error.class
+          message = "#{error.class}: #{error.message}"
+          failure = message.gsub(TEMP_PART, ".tmp")
+          log "[dash-puma] cannot write #{@settings.stats_path}: #{message}" unless failure == @failure
+          @failure = failure
         end
 
         def recovered

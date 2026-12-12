@@ -65,13 +65,29 @@ class ReporterTest < Minitest::Test
     writer = Object.new
     writer.define_singleton_method(:write) do |**|
       calls += 1
-      raise Errno::EROFS, "/tmp/dash-puma/.stats.json.1.#{calls}.tmp" if calls < 4
+      raise Errno::EROFS, "/tmp/dash-puma/.stats.json.1.#{SecureRandom.hex(6)}.tmp" if calls < 4
     end
     reporter(writer).start
 
     wait_until { calls >= 5 }
 
     assert_equal 1, @log.string.lines.grep(/EROFS/).size
+  end
+
+  # A different failure of the same class is news: the first one's line would hide it.
+  def test_a_different_failure_of_the_same_class_is_logged_too
+    calls = 0
+    writer = Object.new
+    writer.define_singleton_method(:write) do |**|
+      calls += 1
+      raise Errno::EACCES, "/run/stats" if calls < 3
+      raise Errno::EACCES, "/run/booted" if calls < 5
+    end
+    reporter(writer).start
+
+    wait_until { calls >= 6 }
+
+    assert_equal [ 1, 1 ], [ %r{/run/stats}, %r{/run/booted} ].map { |path| @log.string.lines.grep(path).size }
   end
 
   def test_an_exception_outside_standard_error_still_does_not_kill_the_loop

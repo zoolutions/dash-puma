@@ -127,7 +127,8 @@ worker  pid  booted  busy/max  backlog  requests  pss      rss
 ...
 ```
 
-`--json` prints the file as indented JSON; `--path PATH` reads another file.
+`--json` prints the file as indented JSON, whatever its schema; `--path PATH` reads another file. The
+summary reads schema 1 only: a file of another schema exits 1 and names its schema.
 
 ## Development
 
