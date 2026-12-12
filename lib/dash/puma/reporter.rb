@@ -54,7 +54,10 @@ module Dash
 
       private
         def sweep
-          @writer.sweep(stats_path: @settings.stats_path, booted_path: @settings.booted_path) if @writer.respond_to?(:sweep)
+          return unless @writer.respond_to?(:sweep)
+
+          @writer.sweep(stats_path: @settings.stats_path, booted_path: @settings.booted_path)
+                 .each { |failure| log "[dash-puma] cannot clean up #{failure}" }
         rescue StandardError => e
           log "[dash-puma] cannot clean up #{File.dirname(@settings.stats_path)}: #{e.class}: #{e.message}"
         end

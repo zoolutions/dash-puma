@@ -44,15 +44,20 @@ module Dash
       end
 
       # Removes the temp files an earlier process left: a hot restart that execs
-      # mid-write leaves one behind.
+      # mid-write leaves one behind under this same pid. Another pid's temp file is
+      # removed only once it is older than STALE_TEMP seconds, since a master
+      # sharing the directory may be mid-write. Returns what it could not remove.
+      STALE_TEMP = 60
+
       def sweep(stats_path:, booted_path:)
-        [ stats_path, booted_path ].each do |path|
-          Dir.glob(File.join(File.dirname(path), ".#{File.basename(path)}.*.tmp")).each do |temp|
-            File.unlink(temp) if File.file?(temp) && !File.symlink?(temp) && File.owned?(temp)
+        [ stats_path, booted_path ].flat_map do |path|
+          Dir.glob(File.join(File.dirname(path), ".#{File.basename(path)}.*.tmp")).filter_map do |temp|
+            File.unlink(temp) if left_behind?(temp)
+            nil
+          rescue SystemCallError => e
+            "#{temp}: #{e.message}"
           end
         end
-      rescue SystemCallError
-        nil
       end
 
       private
@@ -62,6 +67,12 @@ module Dash
         end
 
         def iso8601(time) = time.utc.iso8601(3)
+
+        def left_behind?(temp)
+          return false unless File.file?(temp) && !File.symlink?(temp) && File.owned?(temp)
+
+          File.basename(temp).split(".")[-3] == Process.pid.to_s || File.mtime(temp) < Time.now - STALE_TEMP
+        end
 
         # A temp file in the same directory, renamed over the old one: rename is
         # atomic within a filesystem, so a reader gets the old file or the new one.

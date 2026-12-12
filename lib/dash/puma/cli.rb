@@ -52,18 +52,22 @@ module Dash
         def stats(json:, path:)
           path ||= Settings.from_env(@env, log: @err).stats_path
           payload = JSON.parse(File.read(path))
-          unless payload.is_a?(Hash) && payload["schema"] && payload["at"]
-            @err.puts "#{path} is not a dash-puma stats file"
-            return 1
-          end
+          return not_stats(path) unless payload.is_a?(Hash) && payload["schema"] && payload["at"]
 
           @out.puts json ? JSON.pretty_generate(payload) : summary(payload)
           0
+        rescue ArgumentError, NoMethodError, TypeError
+          not_stats(path)
         rescue Errno::ENOENT
           @err.puts "no stats file at #{path}: is Puma running with `plugin :dash`?"
           1
         rescue SystemCallError, JSON::ParserError => e
           @err.puts "cannot read #{path}: #{e.message}"
+          1
+        end
+
+        def not_stats(path)
+          @err.puts "#{path} is not a dash-puma stats file"
           1
         end
 

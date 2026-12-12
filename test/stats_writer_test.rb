@@ -118,16 +118,37 @@ class StatsWriterTest < Minitest::Test
   end
 
   # A hot restart execs mid-write at most once per USR2: the next run sweeps what it left.
+  # This pid's own temp files are left by the image a hot restart replaced; another
+  # pid's are stale only once they are old (a master sharing the directory may be mid-write).
   def test_sweep_removes_temp_files_a_previous_process_left
     stats = File.join(@dir, "stats.json")
     booted = File.join(@dir, "booted")
-    File.write(File.join(@dir, ".stats.json.4242.0123456789ab.tmp"), "{")
-    File.write(File.join(@dir, ".booted.4242.0123456789ab.tmp"), "1")
+    own = File.join(@dir, ".stats.json.#{Process.pid}.0123456789ab.tmp")
+    old = File.join(@dir, ".booted.4242.0123456789ab.tmp")
+    fresh = File.join(@dir, ".stats.json.4243.0123456789ab.tmp")
+    [ own, old, fresh ].each { |path| File.write(path, "{") }
+    File.utime(Time.now - 120, Time.now - 120, old)
     File.write(File.join(@dir, "unrelated.tmp"), "keep")
 
-    writer(FakeSources.cluster).sweep(stats_path: stats, booted_path: booted)
+    assert_empty writer(FakeSources.cluster).sweep(stats_path: stats, booted_path: booted)
 
-    assert_equal [ "unrelated.tmp" ], Dir.children(@dir)
+    assert_equal [ ".stats.json.4243.0123456789ab.tmp", "unrelated.tmp" ], Dir.children(@dir).sort
+  end
+
+  # A file it cannot remove is reported, and the sweep goes on with the rest.
+  def test_sweep_reports_what_it_could_not_remove
+    stats = File.join(@dir, "stats.json")
+    first = File.join(@dir, ".stats.json.#{Process.pid}.000000000001.tmp")
+    second = File.join(@dir, ".stats.json.#{Process.pid}.000000000002.tmp")
+    [ first, second ].each { |path| File.write(path, "{") }
+    unlink = File.method(:unlink)
+    failing = ->(path) { path == first ? raise(Errno::EACCES, path) : unlink.call(path) }
+
+    failures = File.stub(:unlink, failing) { writer(FakeSources.cluster).sweep(stats_path: stats, booted_path: File.join(@dir, "b")) }
+
+    assert_equal 1, failures.size
+    assert_match(/EACCES|Permission denied/, failures.first)
+    refute File.exist?(second)
   end
 
   def test_sweep_without_a_directory_is_fine

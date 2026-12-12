@@ -30,7 +30,8 @@ use Dash::Puma::QueueTime
 ## The stats file
 
 Puma's master rewrites the file every `DASH_PUMA_INTERVAL` seconds. Each write goes to a temp file in
-the same directory and is then renamed into place, so a reader never sees half a file.
+the same directory and is then renamed into place, so a reader never sees half a file. On start the
+master removes the temp files an earlier process left (a hot restart can exec mid-write).
 
 The payload is schema 1. dash reads it, so it is a contract: fields are only added, never renamed or
 removed, and a change that breaks a reader bumps `schema`.
@@ -62,7 +63,7 @@ removed, and a change that breaks a reader bumps `schema`.
 | `workers[].shutting_down` | Puma has sent the worker TERM (after TTOU, or the old phase of a phased restart); it stays in the list until it exits |
 | `workers[].last_checkin` | The worker's last check-in with the master; `null` before the single-mode server runs |
 | `backlog` … `requests_count` | The worker's thread pool at its last check-in; `null` before its first one |
-| `rss_bytes`, `pss_bytes` | From `/proc/<pid>/smaps_rollup`. PSS splits shared pages between the processes sharing them, so it is what a copy-on-write worker really costs. Read at most every 15 seconds per worker (the kernel walks the whole address space, about 30 ms for a 1.5 GB process). Left out where `/proc` is missing |
+| `rss_bytes`, `pss_bytes` | From `/proc/<pid>/smaps_rollup`. PSS splits shared pages between the processes sharing them, so it is what a copy-on-write worker really costs. Read every tick while a worker boots, then at most every 15 seconds per worker (the kernel walks the whole address space, about 30 ms for a 1.5 GB process). Left out where `/proc` is missing |
 
 A cluster worker checks in every `worker_check_interval` (Puma's default is 5 seconds), so its numbers
 are up to that old.

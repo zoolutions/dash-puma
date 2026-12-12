@@ -104,13 +104,23 @@ class ReporterTest < Minitest::Test
   end
 
   def test_run_sweeps_leftover_temp_files_first
-    stale = File.join(@dir, ".stats.json.4242.0123456789ab.tmp")
+    stale = File.join(@dir, ".stats.json.#{Process.pid}.0123456789ab.tmp")
     File.write(stale, "{")
 
     reporter.start
     wait_until { File.exist?(@settings.booted_path) }
 
     refute File.exist?(stale)
+  end
+
+  def test_a_failed_sweep_is_logged_and_the_loop_runs
+    writer = Dash::Puma::StatsWriter.new(FakeSources.cluster)
+    writer.define_singleton_method(:sweep) { |**| [ "/tmp/x: Permission denied" ] }
+    reporter(writer).start
+
+    wait_until { File.exist?(@settings.booted_path) }
+
+    assert_match(/cannot clean up .*Permission denied/, @log.string)
   end
 
   private

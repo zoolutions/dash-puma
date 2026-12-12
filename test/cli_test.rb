@@ -78,6 +78,16 @@ class CLITest < Minitest::Test
     end
   end
 
+  def test_a_stats_object_with_wrong_types_is_an_error_not_a_trace
+    [ { schema: 1, at: "x" }, { schema: 1, at: "2026-12-12T10:00:00Z" } ].each do |content|
+      File.write(@stats, JSON.generate(content))
+      @err = StringIO.new
+
+      assert_equal 1, run_cli("stats"), content.inspect
+      assert_match(/is not a dash-puma stats file/, @err.string)
+    end
+  end
+
   def test_usage
     assert_equal 0, run_cli("--help")
     assert_match(/Usage: dash-puma stats \[--json\] \[--path PATH\]/, @out.string)
