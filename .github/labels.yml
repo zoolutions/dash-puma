@@ -134,6 +134,8 @@ paths:
   "lib/dash/puma/{queue_time,railtie}.rb": queue-time
   "lib/dash-puma.rb": queue-time
   "test/{queue_time,railtie}_test.rb": queue-time
+  "README.md": queue-time # documents both the stats file and the middleware
+  "CHANGELOG.md": queue-time
   ".github/**/*": devops
   ".devcontainer/**/*": devops
   "bin/release": devops
@@ -145,4 +147,4 @@ paths:
   ".claude/**/*": dx
   "{AGENTS,CLAUDE}.md": dx
   ".rubocop.yml": dx
-  "{.gitignore,LICENSE}": dx
+  ".gitignore": dx

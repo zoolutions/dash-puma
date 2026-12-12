@@ -67,7 +67,9 @@ class ClusterIntegrationTest < Minitest::Test
     wait_for { |s| s["workers_target"] == 3 }
     stats = wait_for { |s| s["booted_workers"] == 3 }
 
-    booted, target, at = File.read(@booted).split.map(&:to_i)
+    # Each file is replaced atomically, but the booted file a moment after
+    # stats.json: a reader can catch the new stats and the previous booted line.
+    booted, target, at = wait_for_booted { |line| line.first(2) == [ 3, 3 ] }
     assert_equal [ 3, 3 ], [ booted, target ]
     assert_in_delta Time.now.to_i, at, 5
     wait_for { |s| s["workers"].all? { |w| w["requests_count"] } }
@@ -173,6 +175,16 @@ class ClusterIntegrationTest < Minitest::Test
         stats = read_stats
         return stats if stats && yield(stats)
         flunk "timed out; last stats: #{stats.inspect}\n#{log}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        sleep 0.05
+      end
+    end
+
+    def wait_for_booted(timeout: 30)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      loop do
+        line = File.read(@booted).split.map(&:to_i)
+        return line if yield(line)
+        flunk "timed out; last booted line: #{line.inspect}" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
         sleep 0.05
       end
     end
