@@ -98,7 +98,7 @@ Before the first release a human registers the RubyGems pending trusted publishe
 - **PR contract:** `## Summary` (`Closes #N`), `## Test plan`; labels per `## Labels`; plain Markdown body, `--body-file` for long ones
 - **Conflicts:** `CHANGELOG.md` — both sides' bullets under `[Unreleased]`, by category; `lib/dash/puma/version.rb` — main's (only `bin/release` bumps it); `README.md` schema table — both sides' rows, in payload order
 - **Worktree setup:** `bundle install`; undo none
-- **Release:** `bin/release <v>`; changelog `CHANGELOG.md`, heading `## [X.Y.Z] - YYYY-MM-DD` under `## [Unreleased]`; prep the RubyGems trusted publisher must be registered (first release only); lockfiles none (`Gemfile.lock` is not committed); docs none; human the first release, 0.1.0
+- **Release:** `bin/release <v>`; changelog `CHANGELOG.md`, heading `## [X.Y.Z] - YYYY-MM-DD` under `## [Unreleased]`; prep: register the RubyGems trusted publisher before the first release; lockfiles none (`Gemfile.lock` is not committed); docs none; human: a person cuts the first release, 0.1.0, after registering the trusted publisher
 - **Main health:** `gh run list --workflow ci.yml --branch main --event push --limit 1 --json conclusion,headSha`
 - **Upstream:** libraries we own `zoolutions/*` (dash, dash-proxy); Puma is a third party: draft only, the operator files it; scrub none
 - **Bench:** none (the writer ticks every 2 s; reason about allocations per tick, no bench suite is invented)

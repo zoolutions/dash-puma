@@ -69,11 +69,11 @@ module Dash
           failed(e)
         end
 
-        # One line per new failure, not one every tick.
+        # One line per new kind of failure, not one every tick. By class: the
+        # message names a temp file whose random name changes every tick.
         def failed(error)
-          message = "#{error.class}: #{error.message}"
-          log "[dash-puma] cannot write #{@settings.stats_path}: #{message}" unless message == @failure
-          @failure = message
+          log "[dash-puma] cannot write #{@settings.stats_path}: #{error.class}: #{error.message}" unless error.class == @failure
+          @failure = error.class
         end
 
         def recovered

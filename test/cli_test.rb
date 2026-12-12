@@ -54,6 +54,24 @@ class CLITest < Minitest::Test
     assert_includes @out.string, "#{(huge / 1_048_576r).round} MiB"
   end
 
+  def test_a_newer_schema_is_named_not_misread
+    File.write(@stats, JSON.generate(JSON.parse(File.read(@stats)).merge("schema" => 2)))
+
+    [ [ "stats" ], [ "stats", "--json" ] ].each do |argv|
+      @err = StringIO.new
+      assert_equal 1, run_cli(*argv), argv.join(" ")
+      assert_match(/stats\.json has schema 2; this dash-puma reads schema 1/, @err.string)
+    end
+  end
+
+  # JSON reads 1e400 as Infinity, which JSON cannot write back.
+  def test_json_of_a_field_that_overflows_a_float_is_an_error_not_a_trace
+    File.write(@stats, File.read(@stats).sub(/"backlog":\d+/, '"backlog":1e400'))
+
+    assert_equal 1, run_cli("stats", "--json")
+    assert_match(/cannot read .*stats\.json: /, @err.string)
+  end
+
   def test_path_flag_overrides_the_environment
     assert_equal 0, run_cli("stats", "--json", "--path", @stats, env: {})
     assert_equal 1, JSON.parse(@out.string)["schema"]

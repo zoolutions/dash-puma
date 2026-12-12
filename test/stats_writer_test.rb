@@ -40,6 +40,16 @@ class StatsWriterTest < Minitest::Test
     )
   end
 
+  # last_checkin is Puma's own WorkerHandle Time: Time#utc would convert it in place.
+  def test_a_check_in_time_is_read_not_changed
+    source = FakeSources.cluster
+    checkin = Time.new(2026, 12, 12, 11, 0, 0, "+01:00")
+    source.workers[0] = source.workers[0].merge(last_checkin: checkin)
+
+    assert_equal "2026-12-12T10:00:00.000Z", writer(source).payload[:workers].first[:last_checkin]
+    refute checkin.utc?
+  end
+
   def test_memory_is_left_out_where_proc_has_nothing
     worker = writer(FakeSources.cluster).payload[:workers][1]
 

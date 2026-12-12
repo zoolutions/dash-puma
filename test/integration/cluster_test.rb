@@ -30,6 +30,9 @@ class ClusterIntegrationTest < Minitest::Test
       Process.kill("TERM", @pid)
       Timeout.timeout(15) { Process.wait2(@pid) }
     end
+  rescue Errno::ESRCH, Errno::ECHILD
+    nil # Puma already exited and was reaped
+  ensure
     FileUtils.rm_rf(@dir)
   end
 

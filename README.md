@@ -1,7 +1,8 @@
 # dash-puma
 
 Puma reports to [dash](https://github.com/zoolutions/dash). It keeps a JSON stats file current inside the
-container, and it sends `Server-Timing: queue;dur=<ms>` on every response. There is no listener, no
+container, and it sends `Server-Timing: queue;dur=<ms>` on every response that carries a readable request
+stamp. There is no listener, no
 token and no network path: dash reads the file with one `docker exec <container> cat`.
 
 It depends only on Puma (7 or later) and Rack.
@@ -61,7 +62,7 @@ removed, and a change that breaks a reader bumps `schema`.
 | `shutdown.force_shutdown_after` | Seconds Puma gives in-flight requests on shutdown; `null` when it waits forever |
 | `workers[]` | One entry per worker, or one for the single-mode server |
 | `workers[].shutting_down` | Puma has sent the worker TERM (after TTOU, or the old phase of a phased restart); it stays in the list until it exits |
-| `workers[].last_checkin` | The worker's last check-in with the master; `null` before the single-mode server runs |
+| `workers[].last_checkin` | The worker's last check-in with the master. Single mode has no master to check in with: the reporter runs in the server's own process and writes the time of the tick, so read it as "the process is alive", not "the server is serving"; `null` before the server runs |
 | `backlog` … `requests_count` | The worker's thread pool at its last check-in; `null` before its first one |
 | `rss_bytes`, `pss_bytes` | From `/proc/<pid>/smaps_rollup`. PSS splits shared pages between the processes sharing them, so it is what a copy-on-write worker really costs. Read every tick while a worker boots, then at most every 15 seconds per worker (the kernel walks the whole address space, about 30 ms for a 1.5 GB process). Left out where `/proc` is missing |
 
@@ -95,7 +96,7 @@ are Puma internals, and they live in one class, `Dash::Puma::Source`, tested aga
 |---|---|---|
 | `DASH_PUMA_STATS` | `/tmp/dash-puma/stats.json` | The JSON file |
 | `DASH_PUMA_BOOTED` | `booted` next to `DASH_PUMA_STATS` | The one-line file |
-| `DASH_PUMA_INTERVAL` | `2` | Seconds between writes; a value that is not a positive number warns and keeps 2 |
+| `DASH_PUMA_INTERVAL` | `2` | Seconds between writes, at least `0.1`; any other value warns and keeps 2 |
 
 A write that fails (a read-only filesystem, a full disk) is logged to stderr once and retried on the
 next tick. It never stops Puma.

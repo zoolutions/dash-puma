@@ -59,6 +59,21 @@ class ReporterTest < Minitest::Test
     assert_equal 1, @log.string.lines.grep(/recovered/).size
   end
 
+  # A temp file's name is random, so the same failure's message differs every tick.
+  def test_a_failure_whose_message_changes_each_tick_is_logged_once
+    calls = 0
+    writer = Object.new
+    writer.define_singleton_method(:write) do |**|
+      calls += 1
+      raise Errno::EROFS, "/tmp/dash-puma/.stats.json.1.#{calls}.tmp" if calls < 4
+    end
+    reporter(writer).start
+
+    wait_until { calls >= 5 }
+
+    assert_equal 1, @log.string.lines.grep(/EROFS/).size
+  end
+
   def test_an_exception_outside_standard_error_still_does_not_kill_the_loop
     calls = 0
     writer = Object.new

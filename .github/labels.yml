@@ -121,10 +121,13 @@ labels:
 # File::FNM_PATHNAME | File::FNM_EXTGLOB: write a recursive glob as `**/*`. A
 # path may match several globs — every matching area applies.
 paths:
-  "lib/dash/puma/{source,stats_writer,memory,settings,reporter,cli}.rb": observability
+  "lib/dash/puma.rb": observability
+  "lib/dash/puma/{source,stats_writer,memory,settings,reporter,cli,version}.rb": observability
   "lib/puma/plugin/**/*": observability
   "exe/**/*": observability
   "test/{source,stats_writer,memory,settings,reporter,plugin,cli}_test.rb": observability
+  "test/test_helper.rb": observability
+  "{README,CHANGELOG}.md": observability
   "test/integration/**/*": observability
   "test/support/**/*": observability
   "test/fixtures/**/*": observability
@@ -142,3 +145,4 @@ paths:
   ".claude/**/*": dx
   "{AGENTS,CLAUDE}.md": dx
   ".rubocop.yml": dx
+  "{.gitignore,LICENSE}": dx

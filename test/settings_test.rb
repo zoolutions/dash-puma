@@ -34,4 +34,21 @@ class SettingsTest < Minitest::Test
     [ "soon", "0", "-1" ].each { |value| assert_equal 2.0, settings({ "DASH_PUMA_INTERVAL" => value }, log: log).interval }
     assert_equal 3, log.string.lines.grep(/DASH_PUMA_INTERVAL/).size
   end
+
+  # A tiny interval would rewrite the files in a busy loop.
+  def test_an_interval_below_the_minimum_warns_and_keeps_the_default
+    log = StringIO.new
+
+    assert_equal 2.0, settings({ "DASH_PUMA_INTERVAL" => "0.00001" }, log: log).interval
+    assert_equal 0.1, settings({ "DASH_PUMA_INTERVAL" => "0.1" }, log: log).interval
+    assert_equal 1, log.string.lines.grep(/at least 0\.1/).size
+  end
+
+  # Settings are read while Puma boots: a closed stderr must not stop it.
+  def test_a_warning_that_cannot_be_written_still_keeps_the_default
+    log = Object.new
+    log.define_singleton_method(:puts) { |*| raise Errno::EPIPE }
+
+    assert_equal 2.0, settings({ "DASH_PUMA_INTERVAL" => "soon" }, log: log).interval
+  end
 end

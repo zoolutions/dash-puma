@@ -52,6 +52,7 @@ module Dash
         def stats(json:, path:)
           path ||= Settings.from_env(@env, log: @err).stats_path
           payload = JSON.parse(File.read(path))
+          return other_schema(path, payload["schema"]) if other_schema?(payload)
           return not_stats(path) unless stats_file?(payload)
 
           @out.puts json ? JSON.pretty_generate(payload) : summary(payload)
@@ -59,9 +60,14 @@ module Dash
         rescue Errno::ENOENT
           @err.puts "no stats file at #{path}: is Puma running with `plugin :dash`?"
           1
-        rescue SystemCallError, JSON::ParserError => e
+        rescue SystemCallError, JSON::ParserError, JSON::GeneratorError => e # GeneratorError: 1e400 reads as Infinity
           @err.puts "cannot read #{path}: #{e.message}"
           1
+        end
+
+        # A newer (or older) writer: its shape is not this reader's to judge.
+        def other_schema?(payload)
+          payload.is_a?(Hash) && payload["schema"].is_a?(Integer) && payload["schema"] != StatsWriter::SCHEMA
         end
 
         # The shape summary reads, checked up front so a bug in summary still traces.
@@ -82,6 +88,11 @@ module Dash
           value.is_a?(String) && Time.iso8601(value)
         rescue ArgumentError
           false
+        end
+
+        def other_schema(path, schema)
+          @err.puts "#{path} has schema #{schema}; this dash-puma reads schema #{StatsWriter::SCHEMA}"
+          1
         end
 
         def not_stats(path)

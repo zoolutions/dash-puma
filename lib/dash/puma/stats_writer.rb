@@ -68,7 +68,7 @@ module Dash
                 .merge(@memory.call(worker[:pid], cache: worker[:booted] ? true : false))
         end
 
-        def iso8601(time) = time.utc.iso8601(3)
+        def iso8601(time) = time.getutc.iso8601(3) # getutc: Time#utc converts Puma's own Time in place
 
         def left_behind?(temp)
           return false unless File.file?(temp) && !File.symlink?(temp) && File.owned?(temp)

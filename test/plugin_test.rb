@@ -29,15 +29,14 @@ class PluginTest < Minitest::Test
     assert ::Puma::Plugins.find("dash")
   end
 
-  def test_start_queues_one_background_block
-    background = ::Puma::Plugins.instance_variable_get(:@background)
-    before = background.size
+  def test_start_hands_one_block_to_in_background
+    plugin = ::Puma::Plugins.find("dash").new
+    blocks = []
 
-    ::Puma::Plugins.find("dash").new.start(launcher)
+    plugin.stub(:in_background, ->(&block) { blocks << block }) { plugin.start(launcher) }
 
-    assert_equal before + 1, background.size
-  ensure
-    background.pop while background && background.size > before
+    assert_equal 1, blocks.size
+    assert_kind_of Proc, blocks.first
   end
 
   # Puma runs a plugin's background block in the master, after the app is loaded
