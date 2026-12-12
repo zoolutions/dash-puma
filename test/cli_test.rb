@@ -79,7 +79,14 @@ class CLITest < Minitest::Test
   end
 
   def test_a_stats_object_with_wrong_types_is_an_error_not_a_trace
-    [ { schema: 1, at: "x" }, { schema: 1, at: "2026-12-12T10:00:00Z" } ].each do |content|
+    good = JSON.parse(File.read(@stats))
+    worker = good["workers"].first
+    [ { schema: 1, at: "x" }, { schema: 1, at: "2026-12-12T10:00:00Z" },
+      { schema: 1, at: "2026-12-12T10:00:00Z", threads: {}, shutdown: {}, workers: [] },
+      good.merge("shutdown" => nil), good.merge("workers" => [ 1 ]), good.merge("workers" => {}),
+      good.merge("mode" => 1), good.merge("booted_workers" => "2"),
+      good.merge("workers" => [ worker.merge("pss_bytes" => "x") ]),
+      good.merge("workers" => [ worker.merge("rss_bytes" => "x") ]) ].each do |content|
       File.write(@stats, JSON.generate(content))
       @err = StringIO.new
 

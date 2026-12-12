@@ -67,8 +67,15 @@ module Dash
         # The shape summary reads, checked up front so a bug in summary still traces.
         def stats_file?(payload)
           payload.is_a?(Hash) && payload["schema"].is_a?(Integer) && timestamp?(payload["at"]) &&
+            %w[puma mode].all? { |key| payload[key].is_a?(String) } &&
+            %w[pid workers_target booted_workers phase].all? { |key| payload[key].is_a?(Integer) } &&
             payload["threads"].is_a?(Hash) && payload["shutdown"].is_a?(Hash) &&
-            payload["workers"].is_a?(Array) && payload["workers"].all?(Hash)
+            payload["workers"].is_a?(Array) && payload["workers"].all? { |worker| worker?(worker) }
+        end
+
+        # Memory is divided for display: it must be a number, or absent.
+        def worker?(worker)
+          worker.is_a?(Hash) && %w[pss_bytes rss_bytes].all? { |key| worker[key].nil? || worker[key].is_a?(Numeric) }
         end
 
         def timestamp?(value)
