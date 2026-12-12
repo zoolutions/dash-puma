@@ -1,0 +1,4 @@
+{
+  "name": "dash-puma",
+  "build": { "dockerfile": "Dockerfile" }
+}

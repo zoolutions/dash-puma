@@ -1,0 +1,150 @@
+# The label taxonomy for dash-puma — the single source of truth.
+#
+# `bin/labels sync` makes GitHub match this file; `bin/labels sync --delete`
+# also removes labels that are not listed here (refusing any still on an issue
+# or pull request, open or closed). `bin/labels validate` checks the file offline. The
+# rules live in .github/LABELS.md.
+#
+# docs-kit holds the canonical copy of the labels kit (LABELS_KIT.md): every
+# label below outside the `area` group is SHARED — each repo on the kit carries
+# it byte-for-byte, and `script/labels-kit check` fails a repo that drifts.
+# `devops`, `dx` and `docs-site` are shared areas: a repo carries the ones that
+# apply, unchanged. The other areas are this repo's own.
+---
+ignore: []
+
+labels:
+  # ---------------------------------------------------------------- type ----
+  # Exactly one per issue/PR: what kind of work this is.
+  - name: bug
+    color: d73a4a
+    description: Something isn't working
+    group: type
+  - name: enhancement
+    color: a2eeef
+    description: New feature or request
+    group: type
+  - name: performance
+    color: fbca04
+    description: Faster or leaner with no change in behaviour
+    group: type
+  - name: tech-debt
+    color: 9c27bb
+    description: Refactoring or cleanup that pays down an accepted shortcut
+    group: type
+  - name: security
+    color: e9e257
+    description: Vulnerability, hardening, or an authorization correctness fix
+    group: type
+  - name: documentation
+    color: 0075ca
+    description: Improvements or additions to documentation
+    group: type
+  - name: dependencies
+    color: d93f0b
+    description: Changes dependencies in some way
+    group: type
+  - name: chore
+    color: ededed
+    description: CI, tooling or configuration work with no behaviour change
+    group: type
+
+  # ---------------------------------------------------------------- area ----
+  # One or more per issue/PR: which part of the code it touches.
+  # Shared areas first (carried unchanged by every repo they apply to).
+  - name: devops
+    color: 006b75
+    description: CI, the release kit, Docker, deploys and infrastructure
+    group: area
+  - name: dx
+    color: 16a085
+    description: Developer experience — agent commands and rules, generators, local tooling
+    group: area
+  # dash-puma's own areas.
+  - name: observability
+    color: 0e8a16
+    description: The stats file — the Puma adapter, the writer, the plugin thread and the dash-puma executable
+    group: area
+  - name: queue-time
+    color: 1d76db
+    description: The queue-time middleware and its Railtie
+    group: area
+
+  # -------------------------------------------------------------- status ----
+  # Where the item is in its lifecycle. Never on a pull request.
+  - name: plan
+    color: 6f42c1
+    description: Has a /flow:plan body with Context, Decision, Steps and Gates; ready for /flow:lfg
+    group: status
+  - name: epic
+    color: "5319e7"
+    description: Umbrella item tracking several smaller issues
+    group: status
+  - name: blocker
+    color: 8a63d2
+    description: Blocks other work or a release until it is resolved
+    group: status
+  - name: needs-info
+    color: d4c5f9
+    description: Waiting on details before it can be planned or worked on
+    group: status
+
+  # ----------------------------------------------------------- community ----
+  # GitHub's defaults, kept because GitHub surfaces them to contributors.
+  - name: good first issue
+    color: 7057ff
+    description: Good for newcomers
+    group: community
+  - name: help wanted
+    color: "008672"
+    description: Extra attention is needed
+    group: community
+  - name: question
+    color: d876e3
+    description: Further information is requested
+    group: community
+  - name: duplicate
+    color: cfd3d7
+    description: This issue or pull request already exists
+    group: community
+  - name: invalid
+    color: e4e669
+    description: This doesn't seem right
+    group: community
+  - name: wontfix
+    color: ffffff
+    description: This will not be worked on
+    group: community
+
+# Path globs -> area label, used by `bin/labels infer` and by /flow:plan and /flow:lfg to
+# label deterministically from a diff. Matched with File.fnmatch and
+# File::FNM_PATHNAME | File::FNM_EXTGLOB: write a recursive glob as `**/*`. A
+# path may match several globs — every matching area applies.
+paths:
+  "lib/dash/puma.rb": observability
+  "lib/dash/puma/{source,stats_writer,memory,settings,reporter,cli,version}.rb": observability
+  "lib/puma/plugin/**/*": observability
+  "exe/**/*": observability
+  "test/{source,stats_writer,memory,settings,reporter,plugin,cli}_test.rb": observability
+  "test/test_helper.rb": observability
+  "{README,CHANGELOG}.md": observability
+  "test/integration/**/*": observability
+  "test/support/**/*": observability
+  "test/fixtures/**/*": observability
+  "lib/dash/puma/{queue_time,railtie}.rb": queue-time
+  "lib/dash-puma.rb": queue-time
+  "test/{queue_time,railtie}_test.rb": queue-time
+  "README.md": queue-time # documents both the stats file and the middleware
+  "CHANGELOG.md": queue-time
+  ".github/**/*": devops
+  ".devcontainer/**/*": devops
+  "bin/release": devops
+  "rakelib/**/*": devops
+  "dash-puma.gemspec": devops
+  "Gemfile": devops
+  "Rakefile": devops
+  "bin/labels": dx
+  ".claude/**/*": dx
+  "{AGENTS,CLAUDE}.md": dx
+  ".rubocop.yml": dx
+  ".gitignore": dx

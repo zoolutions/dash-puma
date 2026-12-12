@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "dash/puma"
+require "dash/puma/cli"
+
+exit Dash::Puma::CLI.new.run(ARGV)
