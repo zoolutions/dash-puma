@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/fake_sources"
+
+class StatsWriterTest < Minitest::Test
+  NOW = Time.utc(2026, 12, 12, 10, 0, 2, 250_000)
+
+  def setup
+    @proc_root = Dir.mktmpdir("proc")
+    FileUtils.mkdir_p(File.join(@proc_root, "12"))
+    FileUtils.cp(File.expand_path("fixtures/smaps_rollup", __dir__), File.join(@proc_root, "12", "smaps_rollup"))
+    @dir = Dir.mktmpdir("dash-puma")
+  end
+
+  def teardown
+    FileUtils.rm_rf([ @proc_root, @dir ])
+  end
+
+  def writer(source)
+    Dash::Puma::StatsWriter.new(source, memory: Dash::Puma::Memory.new(proc_root: @proc_root), clock: -> { NOW })
+  end
+
+  def test_cluster_payload_is_schema_1
+    payload = writer(FakeSources.cluster).payload
+
+    assert_equal(
+      { schema: 1, at: "2026-12-12T10:00:02.250Z", server: "puma", puma: "8.2.0", pid: 1,
+        mode: "cluster", workers_target: 3, booted_workers: 2, phase: 0,
+        threads: { min: 3, max: 3 },
+        shutdown: { worker_shutdown_timeout: 30, force_shutdown_after: nil },
+        preload_app: true },
+      payload.except(:workers)
+    )
+    assert_equal(
+      { index: 0, pid: 12, phase: 0, booted: true, last_checkin: "2026-12-12T10:00:00.000Z",
+        backlog: 0, running: 3, pool_capacity: 1, busy_threads: 2, max_threads: 3, requests_count: 1042,
+        rss_bytes: 512_000_000, pss_bytes: 300_999_680 },
+      payload[:workers].first
+    )
+  end
+
+  def test_memory_is_left_out_where_proc_has_nothing
+    worker = writer(FakeSources.cluster).payload[:workers][1]
+
+    refute worker.key?(:rss_bytes)
+    refute worker.key?(:pss_bytes)
+  end
+
+  def test_a_worker_that_has_not_checked_in_reports_nulls
+    worker = writer(FakeSources.cluster).payload[:workers][2]
+
+    assert_equal [ false, nil, nil ], worker.values_at(:booted, :busy_threads, :requests_count)
+  end
+
+  def test_single_mode_reports_one_worker
+    payload = writer(FakeSources.single).payload
+
+    assert_equal [ "single", 1, 1, false ], payload.values_at(:mode, :workers_target, :booted_workers, :preload_app)
+    assert_equal 1, payload[:workers].size
+  end
+
+  def test_booted_line
+    assert_equal "2 3 1797069602\n", writer(FakeSources.cluster).booted_line(writer(FakeSources.cluster).payload)
+  end
+
+  def test_write_puts_both_files_in_place
+    stats = File.join(@dir, "nested", "stats.json")
+    booted = File.join(@dir, "nested", "booted")
+
+    writer(FakeSources.cluster).write(stats_path: stats, booted_path: booted)
+
+    assert_equal 1, JSON.parse(File.read(stats))["schema"]
+    assert_equal 2, JSON.parse(File.read(stats))["booted_workers"]
+    assert_equal "2 3 1797069602\n", File.read(booted)
+    assert_equal %w[booted stats.json], Dir.children(File.join(@dir, "nested")).sort
+  end
+
+  # A rename replaces the directory entry, so the inode changes; a write in place
+  # (which a reader could catch half-done) would keep it.
+  def test_write_renames_a_new_file_over_the_old_one
+    stats = File.join(@dir, "stats.json")
+    booted = File.join(@dir, "booted")
+    writer(FakeSources.cluster).write(stats_path: stats, booted_path: booted)
+    before = [ File.stat(stats).ino, File.stat(booted).ino ]
+    keep = [ File.open(stats), File.open(booted) ] # hold the old inodes so they cannot be reused
+
+    writer(FakeSources.cluster).write(stats_path: stats, booted_path: booted)
+
+    refute_equal before[0], File.stat(stats).ino
+    refute_equal before[1], File.stat(booted).ino
+  ensure
+    keep&.each(&:close)
+  end
+
+  def test_files_are_world_readable
+    stats = File.join(@dir, "stats.json")
+    booted = File.join(@dir, "booted")
+
+    writer(FakeSources.cluster).write(stats_path: stats, booted_path: booted)
+
+    assert_equal 0o644, File.stat(stats).mode & 0o777
+    assert_equal 0o644, File.stat(booted).mode & 0o777
+  end
+
+  def test_a_failed_write_leaves_no_temp_file
+    stats = File.join(@dir, "stats.json")
+    File.stub(:rename, ->(*) { raise Errno::EACCES }) do
+      assert_raises(Errno::EACCES) { writer(FakeSources.cluster).write(stats_path: stats, booted_path: File.join(@dir, "b")) }
+    end
+
+    assert_empty Dir.children(@dir)
+  end
+end

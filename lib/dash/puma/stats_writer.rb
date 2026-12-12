@@ -1,0 +1,68 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "json"
+require "time"
+
+module Dash
+  module Puma
+    # Turns a Source into the schema-1 payload dash reads (README → The stats file),
+    # and writes it, plus the one-line `booted` file, so no reader sees half a file.
+    class StatsWriter
+      SCHEMA = 1
+
+      def initialize(source, memory: Memory.new, clock: -> { Time.now })
+        @source = source
+        @memory = memory
+        @clock = clock
+      end
+
+      def payload
+        workers = @source.workers.map { |worker| worker_entry(worker) }
+        { schema: SCHEMA, at: iso8601(@clock.call), server: "puma", puma: @source.puma_version, pid: @source.pid,
+          mode: @source.mode, workers_target: @source.workers_target,
+          booted_workers: workers.count { |worker| worker[:booted] }, phase: @source.phase,
+          threads: @source.threads,
+          shutdown: { worker_shutdown_timeout: @source.worker_shutdown_timeout,
+                      force_shutdown_after: @source.force_shutdown_after },
+          preload_app: @source.preload_app,
+          workers: workers }
+      end
+
+      # `<booted_workers> <workers_target> <unix_seconds>`: a shell reads it with
+      # `read` and judges its age against the host's own `date +%s`.
+      def booted_line(payload)
+        "#{payload[:booted_workers]} #{payload[:workers_target]} #{Time.iso8601(payload[:at]).to_i}\n"
+      end
+
+      def write(stats_path:, booted_path:)
+        current = payload
+        replace(stats_path, JSON.generate(current) + "\n")
+        replace(booted_path, booted_line(current))
+        current
+      end
+
+      private
+        def worker_entry(worker)
+          worker.merge(last_checkin: worker[:last_checkin] && iso8601(worker[:last_checkin]))
+                .merge(@memory.call(worker[:pid]))
+        end
+
+        def iso8601(time) = time.utc.iso8601(3)
+
+        # A temp file in the same directory, renamed over the old one: rename is
+        # atomic within a filesystem, so a reader gets the old file or the new one.
+        def replace(path, content)
+          dir = File.dirname(path)
+          FileUtils.mkdir_p(dir)
+          temp = File.join(dir, ".#{File.basename(path)}.#{Process.pid}.tmp")
+          File.write(temp, content, perm: 0o644)
+          File.chmod(0o644, temp)
+          File.rename(temp, path)
+        rescue StandardError
+          FileUtils.rm_f(temp) if temp
+          raise
+        end
+    end
+  end
+end

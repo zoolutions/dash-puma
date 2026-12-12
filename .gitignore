@@ -1,0 +1,11 @@
+/.bundle/
+/vendor/bundle
+/pkg/
+/tmp/
+/coverage/
+Gemfile.lock
+*.gem
+.DS_Store
+implementation-notes.md
+# Claude Code agent scratch worktrees.
+/.claude/worktrees/

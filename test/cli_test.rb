@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/fake_sources"
+require "dash/puma/cli"
+require "open3"
+require "rbconfig"
+
+class CLITest < Minitest::Test
+  NOW = Time.utc(2026, 12, 12, 10, 0, 2)
+
+  def setup
+    @dir = Dir.mktmpdir("dash-puma")
+    @stats = File.join(@dir, "stats.json")
+    writer = Dash::Puma::StatsWriter.new(FakeSources.cluster, memory: ->(_pid) { { rss_bytes: 512_000_000, pss_bytes: 301_000_000 } },
+                                                              clock: -> { NOW })
+    writer.write(stats_path: @stats, booted_path: File.join(@dir, "booted"))
+    @out = StringIO.new
+    @err = StringIO.new
+  end
+
+  def teardown
+    FileUtils.rm_rf(@dir)
+  end
+
+  def run_cli(*argv, env: { "DASH_PUMA_STATS" => @stats })
+    Dash::Puma::CLI.new(out: @out, err: @err, env: env, clock: -> { NOW + 1.5 }).run(argv)
+  end
+
+  def test_stats_json_pretty_prints_the_file
+    assert_equal 0, run_cli("stats", "--json")
+    assert_equal JSON.pretty_generate(JSON.parse(File.read(@stats))) + "\n", @out.string
+  end
+
+  def test_stats_summarises_for_humans
+    assert_equal 0, run_cli("stats")
+
+    assert_equal <<~TEXT, @out.string
+      puma 8.2.0 cluster, pid 1, phase 0: 2 of 3 workers booted (written 1.5s ago)
+      threads 3:3, worker_shutdown_timeout 30s, force_shutdown_after forever, preload_app yes
+
+      worker  pid  booted  busy/max  backlog  requests  pss      rss
+      0       12   yes     2/3       0        1042      287 MiB  488 MiB
+      1       13   yes     2/3       0        1042      287 MiB  488 MiB
+      2       14   no      -/-       -        -         287 MiB  488 MiB
+    TEXT
+  end
+
+  def test_path_flag_overrides_the_environment
+    assert_equal 0, run_cli("stats", "--json", "--path", @stats, env: {})
+    assert_equal 1, JSON.parse(@out.string)["schema"]
+  end
+
+  def test_a_missing_file_says_where_it_looked
+    assert_equal 1, run_cli("stats", env: { "DASH_PUMA_STATS" => File.join(@dir, "nope.json") })
+    assert_match(/no stats file at .*nope\.json: is Puma running with `plugin :dash`\?/, @err.string)
+  end
+
+  def test_usage
+    assert_equal 0, run_cli("--help")
+    assert_match(/Usage: dash-puma stats \[--json\] \[--path PATH\]/, @out.string)
+  end
+
+  def test_an_unknown_command_is_a_usage_error
+    assert_equal 64, run_cli("frobnicate")
+    assert_match(/Usage:/, @err.string)
+  end
+
+  def test_the_executable
+    exe = File.expand_path("../exe/dash-puma", __dir__)
+    out, status = Open3.capture2e({ "DASH_PUMA_STATS" => @stats }, RbConfig.ruby, "-I", File.expand_path("../lib", __dir__),
+                                  exe, "stats", "--json")
+
+    assert status.success?, out
+    assert_equal "cluster", JSON.parse(out)["mode"]
+  end
+end

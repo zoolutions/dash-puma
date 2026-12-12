@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `plugin :dash`: Puma's master keeps `/tmp/dash-puma/stats.json` (schema 1) and a one-line `booted`
+  file current, written atomically every 2 seconds, without resetting Puma's max counters.
+- `Dash::Puma::QueueTime`: `Server-Timing: queue;dur=<ms>` from `X-Dash-Request-Start` or
+  `X-Request-Start`, less Puma's request-body wait; a Railtie inserts it first in Rails apps.
+- `dash-puma stats [--json] [--path PATH]` prints the stats file.
