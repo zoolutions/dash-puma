@@ -74,6 +74,21 @@ class ReporterTest < Minitest::Test
     assert_equal 1, @log.string.lines.grep(/EROFS/).size
   end
 
+  # Ruby 3.2's NoMethodError message carries the receiver's inspect, address included.
+  def test_a_failure_naming_a_fresh_object_each_tick_is_logged_once
+    calls = 0
+    writer = Object.new
+    writer.define_singleton_method(:write) do |**|
+      calls += 1
+      raise NoMethodError, "undefined method `x' for #<Object:0x#{SecureRandom.hex(8)}>" if calls < 4
+    end
+    reporter(writer).start
+
+    wait_until { calls >= 5 }
+
+    assert_equal 1, @log.string.lines.grep(/NoMethodError/).size
+  end
+
   # A different failure of the same class is news: the first one's line would hide it.
   def test_a_different_failure_of_the_same_class_is_logged_too
     calls = 0

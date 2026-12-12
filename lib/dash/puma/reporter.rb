@@ -8,6 +8,7 @@ module Dash
     class Reporter
       THREAD_NAME = "dash-puma stats"
       TEMP_PART = /\.\d+\.\h{12}\.tmp\b/ # StatsWriter's ".<pid>.<hex>.tmp"
+      ADDRESS = /0x\h+/ # an object's inspect, as in Ruby 3.2's NoMethodError
 
       # Wires a reporter into a booting Puma: the loop runs in the plugin's
       # background block, which Puma starts in the master only, and it stops on
@@ -71,11 +72,11 @@ module Dash
         end
 
         # One line per new failure, not one every tick. A message may name a temp
-        # file, whose pid and random part change every tick: those are left out
-        # of the comparison.
+        # file, whose pid and random part change every tick, or an object address:
+        # those are left out of the comparison.
         def failed(error)
           message = "#{error.class}: #{error.message}"
-          failure = message.gsub(TEMP_PART, ".tmp")
+          failure = message.gsub(TEMP_PART, ".tmp").gsub(ADDRESS, "0x")
           log "[dash-puma] cannot write #{@settings.stats_path}: #{message}" unless failure == @failure
           @failure = failure
         end
