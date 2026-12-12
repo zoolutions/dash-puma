@@ -59,6 +59,7 @@ module Dash
           dir = File.dirname(path)
           FileUtils.mkdir_p(dir)
           temp = File.join(dir, ".#{File.basename(path)}.#{Process.pid}.#{SecureRandom.hex(6)}.tmp")
+          created = false
           File.open(temp, File::WRONLY | File::CREAT | File::EXCL, 0o644) do |file|
             created = true
             file.chmod(0o644)
