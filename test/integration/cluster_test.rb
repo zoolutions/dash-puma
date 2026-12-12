@@ -5,6 +5,8 @@ require "net/http"
 require "rbconfig"
 require "socket"
 require "timeout"
+require "puma"
+require "puma/dsl"
 
 # A real Puma in cluster mode with `plugin :dash`: the file appears, follows TTIN,
 # TTOU and every kind of restart, and a request through Dash::Puma::QueueTime
@@ -99,6 +101,19 @@ class ClusterIntegrationTest < Minitest::Test
     Process.kill("URG", @pid)
 
     stats = wait_for { |s| s["phase"] == 1 && s["workers"].map { |w| w["phase"] } == [ 1, 1 ] && s["booted_workers"] == 2 }
+    assert_fresh stats
+  end
+
+  # Puma 8.1+: a mold worker is promoted and the workers fork from it.
+  def test_the_stats_file_follows_a_mold_worker_refork
+    skip "mold_worker needs Puma 8.1+" unless ::Puma::DSL.method_defined?(:mold_worker)
+
+    boot("preload_app! false\nmold_worker")
+    wait_for { |s| s["booted_workers"] == 2 }
+
+    Process.kill("URG", @pid)
+
+    stats = wait_for { |s| s["phase"] >= 1 && s["workers"].all? { |w| w["phase"] >= 1 } && s["booted_workers"] == 2 }
     assert_fresh stats
   end
 

@@ -51,7 +51,7 @@ bin/labels validate | sync | infer <paths>
 
 ```
 lib/puma/plugin/dash.rb        `plugin :dash` → Reporter.attach(launcher, background: in_background)
-lib/dash/puma/reporter.rb      the loop in Puma's master: tick every interval, stop on after_stopped/before_restart
+lib/dash/puma/reporter.rb      the loop in Puma's master: sweep old temp files, tick every interval, stop on after_stopped
 lib/dash/puma/stats_writer.rb  Source → schema-1 payload (pure) + atomic write of stats.json and booted
 lib/dash/puma/source.rb        the ONLY reader of Puma internals (runner, workers, server, options)
 lib/dash/puma/memory.rb        /proc/<pid>/smaps_rollup → rss_bytes, pss_bytes

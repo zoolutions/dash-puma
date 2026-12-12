@@ -35,6 +35,7 @@ module Dash
 
       def run
         Thread.current.name = THREAD_NAME
+        sweep
         loop do
           tick
           break if @stop.pop(timeout: @settings.interval)
@@ -52,6 +53,12 @@ module Dash
       def alive? = @thread&.alive? || false
 
       private
+        def sweep
+          @writer.sweep(stats_path: @settings.stats_path, booted_path: @settings.booted_path) if @writer.respond_to?(:sweep)
+        rescue StandardError => e
+          log "[dash-puma] cannot clean up #{File.dirname(@settings.stats_path)}: #{e.class}: #{e.message}"
+        end
+
         def tick
           @writer.write(stats_path: @settings.stats_path, booted_path: @settings.booted_path)
           recovered if @failure

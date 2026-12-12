@@ -105,12 +105,44 @@ class StatsWriterTest < Minitest::Test
   def test_a_planted_symlink_is_never_written_through
     target = File.join(@dir, "victim")
     File.write(target, "keep")
-    File.symlink(target, File.join(@dir, ".stats.json.#{Process.pid}.tmp"))
+    File.symlink(target, File.join(@dir, ".stats.json.#{Process.pid}.0123456789ab.tmp"))
 
-    writer(FakeSources.cluster).write(stats_path: File.join(@dir, "stats.json"), booted_path: File.join(@dir, "booted"))
+    SecureRandom.stub(:hex, "0123456789ab") do
+      assert_raises(Errno::EEXIST) do
+        writer(FakeSources.cluster).write(stats_path: File.join(@dir, "stats.json"), booted_path: File.join(@dir, "booted"))
+      end
+    end
 
     assert_equal "keep", File.read(target)
-    assert_equal 1, JSON.parse(File.read(File.join(@dir, "stats.json")))["schema"]
+    assert File.symlink?(File.join(@dir, ".stats.json.#{Process.pid}.0123456789ab.tmp")), "the planted link is not ours to remove"
+  end
+
+  # A hot restart execs mid-write at most once per USR2: the next run sweeps what it left.
+  def test_sweep_removes_temp_files_a_previous_process_left
+    stats = File.join(@dir, "stats.json")
+    booted = File.join(@dir, "booted")
+    File.write(File.join(@dir, ".stats.json.4242.0123456789ab.tmp"), "{")
+    File.write(File.join(@dir, ".booted.4242.0123456789ab.tmp"), "1")
+    File.write(File.join(@dir, "unrelated.tmp"), "keep")
+
+    writer(FakeSources.cluster).sweep(stats_path: stats, booted_path: booted)
+
+    assert_equal [ "unrelated.tmp" ], Dir.children(@dir)
+  end
+
+  def test_sweep_without_a_directory_is_fine
+    writer(FakeSources.cluster).sweep(stats_path: File.join(@dir, "none", "s.json"), booted_path: File.join(@dir, "none", "b"))
+  end
+
+  # Without preload_app a worker loads the app after it forks: a booting worker's
+  # memory is read fresh every tick, and only a booted worker's reading is reused.
+  def test_memory_is_cached_only_for_booted_workers
+    asked = []
+    memory = ->(pid, cache:) { asked << [ pid, cache ]; {} }
+
+    Dash::Puma::StatsWriter.new(FakeSources.cluster, memory: memory, clock: -> { NOW }).payload
+
+    assert_equal [ [ 12, true ], [ 13, true ], [ 14, false ] ], asked
   end
 
   def test_files_are_world_readable

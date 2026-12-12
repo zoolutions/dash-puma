@@ -43,10 +43,22 @@ module Dash
         current
       end
 
+      # Removes the temp files an earlier process left: a hot restart that execs
+      # mid-write leaves one behind.
+      def sweep(stats_path:, booted_path:)
+        [ stats_path, booted_path ].each do |path|
+          Dir.glob(File.join(File.dirname(path), ".#{File.basename(path)}.*.tmp")).each do |temp|
+            File.unlink(temp) if File.file?(temp) && !File.symlink?(temp) && File.owned?(temp)
+          end
+        end
+      rescue SystemCallError
+        nil
+      end
+
       private
         def worker_entry(worker)
           worker.merge(last_checkin: worker[:last_checkin] && iso8601(worker[:last_checkin]))
-                .merge(@memory.call(worker[:pid]))
+                .merge(@memory.call(worker[:pid], cache: worker[:booted] ? true : false))
         end
 
         def iso8601(time) = time.utc.iso8601(3)

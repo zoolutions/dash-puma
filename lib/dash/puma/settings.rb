@@ -21,7 +21,7 @@ module Dash
         return self::DEFAULT_INTERVAL unless value
 
         seconds = Float(value, exception: false)
-        return seconds if seconds&.positive?
+        return seconds if seconds&.finite? && seconds.positive?
 
         log.puts "[dash-puma] DASH_PUMA_INTERVAL=#{value.inspect} is not a positive number of seconds; " \
                  "using #{self::DEFAULT_INTERVAL}"

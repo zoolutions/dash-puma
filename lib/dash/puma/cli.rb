@@ -52,6 +52,11 @@ module Dash
         def stats(json:, path:)
           path ||= Settings.from_env(@env, log: @err).stats_path
           payload = JSON.parse(File.read(path))
+          unless payload.is_a?(Hash) && payload["schema"] && payload["at"]
+            @err.puts "#{path} is not a dash-puma stats file"
+            return 1
+          end
+
           @out.puts json ? JSON.pretty_generate(payload) : summary(payload)
           0
         rescue Errno::ENOENT

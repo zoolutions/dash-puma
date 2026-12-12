@@ -103,6 +103,16 @@ class ReporterTest < Minitest::Test
     assert @reporter.alive?
   end
 
+  def test_run_sweeps_leftover_temp_files_first
+    stale = File.join(@dir, ".stats.json.4242.0123456789ab.tmp")
+    File.write(stale, "{")
+
+    reporter.start
+    wait_until { File.exist?(@settings.booted_path) }
+
+    refute File.exist?(stale)
+  end
+
   private
     def wait_until(timeout: 5)
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout

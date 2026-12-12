@@ -20,11 +20,15 @@ module Dash
       end
 
       # { rss_bytes:, pss_bytes: }, or {} where /proc (or the process) is missing.
-      def call(pid)
+      # `cache: false` reads fresh and keeps nothing: a booting worker's memory
+      # changes as it loads the app.
+      def call(pid, cache: true)
         return {} unless pid
 
         now = @clock.call
         forget_older_than(now - (2 * @ttl))
+        return read(pid).tap { @cache.delete(pid) } unless cache
+
         read_at, reading = @cache[pid]
         return reading if read_at && now - read_at < @ttl
 

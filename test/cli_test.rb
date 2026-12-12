@@ -12,7 +12,7 @@ class CLITest < Minitest::Test
   def setup
     @dir = Dir.mktmpdir("dash-puma")
     @stats = File.join(@dir, "stats.json")
-    writer = Dash::Puma::StatsWriter.new(FakeSources.cluster, memory: ->(_pid) { { rss_bytes: 512_000_000, pss_bytes: 301_000_000 } },
+    writer = Dash::Puma::StatsWriter.new(FakeSources.cluster, memory: ->(_pid, **) { { rss_bytes: 512_000_000, pss_bytes: 301_000_000 } },
                                                               clock: -> { NOW })
     writer.write(stats_path: @stats, booted_path: File.join(@dir, "booted"))
     @out = StringIO.new
@@ -66,6 +66,16 @@ class CLITest < Minitest::Test
   def test_an_unreadable_path_is_an_error_not_a_trace
     assert_equal 1, run_cli("stats", "--path", @dir)
     assert_match(/cannot read /, @err.string)
+  end
+
+  def test_json_that_is_not_a_stats_file_is_an_error_not_a_trace
+    [ "null", "[]", "{}" ].each do |content|
+      File.write(@stats, content)
+      @err = StringIO.new
+
+      assert_equal 1, run_cli("stats"), content
+      assert_match(/is not a dash-puma stats file/, @err.string)
+    end
   end
 
   def test_usage

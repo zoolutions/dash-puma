@@ -48,6 +48,15 @@ class MemoryTest < Minitest::Test
     assert_equal 1024, m.call(12)[:rss_bytes]
   end
 
+  def test_cache_false_reads_fresh_and_keeps_nothing
+    m = memory
+    m.call(12, cache: false)
+    File.write(@rollup, "Rss: 1 kB\nPss: 1 kB\n")
+
+    assert_equal 1024, m.call(12, cache: false)[:rss_bytes]
+    assert_empty m.cached_pids
+  end
+
   # Old workers' pids must not pile up in the cache across restarts.
   def test_pids_not_asked_for_lately_are_forgotten
     m = memory

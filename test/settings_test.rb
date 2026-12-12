@@ -24,6 +24,10 @@ class SettingsTest < Minitest::Test
     assert_equal "/tmp/dash-puma/stats.json", settings({ "DASH_PUMA_STATS" => "", "DASH_PUMA_INTERVAL" => "" }).stats_path
   end
 
+  def test_an_infinite_interval_keeps_the_default
+    assert_equal 2.0, settings({ "DASH_PUMA_INTERVAL" => "1e400" }).interval
+  end
+
   def test_an_unusable_interval_warns_and_keeps_the_default
     log = StringIO.new
 
