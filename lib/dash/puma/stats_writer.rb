@@ -60,12 +60,13 @@ module Dash
           FileUtils.mkdir_p(dir)
           temp = File.join(dir, ".#{File.basename(path)}.#{Process.pid}.#{SecureRandom.hex(6)}.tmp")
           File.open(temp, File::WRONLY | File::CREAT | File::EXCL, 0o644) do |file|
+            created = true
             file.chmod(0o644)
             file.write(content)
           end
           File.rename(temp, path)
         rescue StandardError
-          File.unlink(temp) if temp && File.symlink?(temp) == false && File.exist?(temp)
+          File.unlink(temp) if created && File.exist?(temp) # only a file this call created
           raise
         end
     end
