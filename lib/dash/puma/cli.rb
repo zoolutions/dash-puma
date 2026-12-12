@@ -115,7 +115,7 @@ module Dash
             mebibytes(worker["pss_bytes"]), mebibytes(worker["rss_bytes"]) ]
         end
 
-        def mebibytes(bytes) = bytes ? "#{(bytes / 1_048_576.0).round} MiB" : "-"
+        def mebibytes(bytes) = bytes ? "#{(bytes / 1_048_576r).round} MiB" : "-"
     end
   end
 end

@@ -46,6 +46,14 @@ class CLITest < Minitest::Test
     TEXT
   end
 
+  def test_memory_too_large_for_a_float_still_summarises
+    huge = 10**400
+    File.write(@stats, File.read(@stats).sub(/"pss_bytes":\d+/, %("pss_bytes":#{huge})))
+
+    assert_equal 0, run_cli("stats")
+    assert_includes @out.string, "#{(huge / 1_048_576r).round} MiB"
+  end
+
   def test_path_flag_overrides_the_environment
     assert_equal 0, run_cli("stats", "--json", "--path", @stats, env: {})
     assert_equal 1, JSON.parse(@out.string)["schema"]
