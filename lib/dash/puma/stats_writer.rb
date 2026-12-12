@@ -54,6 +54,8 @@ module Dash
           Dir.glob(File.join(File.dirname(path), ".#{File.basename(path)}.*.tmp")).filter_map do |temp|
             File.unlink(temp) if left_behind?(temp)
             nil
+          rescue Errno::ENOENT
+            nil # another master renamed it away meanwhile
           rescue SystemCallError => e
             "#{temp}: #{e.message}"
           end

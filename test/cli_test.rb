@@ -85,6 +85,9 @@ class CLITest < Minitest::Test
 
       assert_equal 1, run_cli("stats"), content.inspect
       assert_match(/is not a dash-puma stats file/, @err.string)
+      @err = StringIO.new
+      assert_equal 1, run_cli("stats", "--json"), "--json #{content.inspect}"
+      assert_match(/is not a dash-puma stats file/, @err.string)
     end
   end
 

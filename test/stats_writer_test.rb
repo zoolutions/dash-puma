@@ -135,6 +135,20 @@ class StatsWriterTest < Minitest::Test
     assert_equal [ ".stats.json.4243.0123456789ab.tmp", "unrelated.tmp" ], Dir.children(@dir).sort
   end
 
+  # Another master sharing the directory renamed its temp file away between the
+  # glob and the unlink: nothing to report.
+  def test_sweep_ignores_a_temp_file_that_vanished
+    own = File.join(@dir, ".stats.json.#{Process.pid}.0123456789ab.tmp")
+    File.write(own, "{")
+    vanish = ->(path) { File.delete(path) if File.exist?(path); raise Errno::ENOENT, path }
+
+    failures = File.stub(:unlink, vanish) do
+      writer(FakeSources.cluster).sweep(stats_path: File.join(@dir, "stats.json"), booted_path: File.join(@dir, "b"))
+    end
+
+    assert_empty failures
+  end
+
   # A file it cannot remove is reported, and the sweep goes on with the rest.
   def test_sweep_reports_what_it_could_not_remove
     stats = File.join(@dir, "stats.json")
