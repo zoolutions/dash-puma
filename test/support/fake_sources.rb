@@ -13,7 +13,7 @@ module FakeSources
   end
 
   def self.worker(index, pid, booted: true, **status)
-    { index: index, pid: pid, phase: 0, booted: booted, last_checkin: CHECKIN,
+    { index: index, pid: pid, phase: 0, booted: booted, shutting_down: false, last_checkin: CHECKIN,
       backlog: 0, running: 3, pool_capacity: 1, busy_threads: 2, max_threads: 3, requests_count: 1042 }.merge(status)
   end
 

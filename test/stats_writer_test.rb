@@ -33,7 +33,7 @@ class StatsWriterTest < Minitest::Test
       payload.except(:workers)
     )
     assert_equal(
-      { index: 0, pid: 12, phase: 0, booted: true, last_checkin: "2026-12-12T10:00:00.000Z",
+      { index: 0, pid: 12, phase: 0, booted: true, shutting_down: false, last_checkin: "2026-12-12T10:00:00.000Z",
         backlog: 0, running: 3, pool_capacity: 1, busy_threads: 2, max_threads: 3, requests_count: 1042,
         rss_bytes: 512_000_000, pss_bytes: 300_999_680 },
       payload[:workers].first
@@ -58,6 +58,14 @@ class StatsWriterTest < Minitest::Test
 
     assert_equal [ "single", 1, 1, false ], payload.values_at(:mode, :workers_target, :booted_workers, :preload_app)
     assert_equal 1, payload[:workers].size
+  end
+
+  # A worker Puma has sent TERM still reads booted until it is reaped: it is not counted.
+  def test_a_worker_shutting_down_is_not_counted_as_booted
+    source = FakeSources.cluster
+    source.workers[0] = source.workers[0].merge(shutting_down: true)
+
+    assert_equal 1, writer(source).payload[:booted_workers]
   end
 
   def test_booted_line
@@ -91,6 +99,18 @@ class StatsWriterTest < Minitest::Test
     refute_equal before[1], File.stat(booted).ino
   ensure
     keep&.each(&:close)
+  end
+
+  # /tmp is world-writable: a symlink planted where a temp file goes is never followed.
+  def test_a_planted_symlink_is_never_written_through
+    target = File.join(@dir, "victim")
+    File.write(target, "keep")
+    File.symlink(target, File.join(@dir, ".stats.json.#{Process.pid}.tmp"))
+
+    writer(FakeSources.cluster).write(stats_path: File.join(@dir, "stats.json"), booted_path: File.join(@dir, "booted"))
+
+    assert_equal "keep", File.read(target)
+    assert_equal 1, JSON.parse(File.read(File.join(@dir, "stats.json")))["schema"]
   end
 
   def test_files_are_world_readable

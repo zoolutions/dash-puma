@@ -15,8 +15,9 @@ module Dash
       class << self
         # The stamp as unix milliseconds: `t=<ms>`, `t=<s.us>` or a bare number, the
         # unit told apart by size (seconds, milliseconds or microseconds since 1970).
+        # Rack joins a repeated header with ", "; the first stamp is the earliest hop.
         def parse(value)
-          number = value.to_s.strip.delete_prefix("t=")
+          number = value.to_s.split(",").first.to_s.strip.delete_prefix("t=")
           return unless number.match?(NUMBER)
 
           stamp = Float(number)

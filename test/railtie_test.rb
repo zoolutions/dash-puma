@@ -47,6 +47,26 @@ class RailtieTest < Minitest::Test
     assert_equal "[[0, Dash::Puma::QueueTime]]", out
   end
 
+  # A real Rails app, loaded the way a Rails app with `plugin :dash` loads it:
+  # Puma's config requires the plugin first, then the app requires Rails, then Bundler.require.
+  def test_a_real_rails_app_runs_queue_time_first
+    out = ruby(<<~RUBY)
+      require "puma/plugin/dash"
+      require "rails"
+      require "dash-puma"
+      require "logger"
+      class DashPumaTestApp < Rails::Application
+        config.eager_load = false
+        config.logger = Logger.new(nil)
+        config.secret_key_base = "x" * 64
+      end
+      DashPumaTestApp.initialize!
+      p DashPumaTestApp.middleware.first.klass
+    RUBY
+
+    assert_equal "Dash::Puma::QueueTime", out.lines.last.strip
+  end
+
   def test_no_railtie_without_rails
     assert_equal "nil", ruby('require "dash-puma"; p defined?(Dash::Puma::Railtie)')
   end

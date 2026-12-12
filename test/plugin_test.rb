@@ -58,17 +58,24 @@ class PluginTest < Minitest::Test
     thread&.kill
   end
 
-  def test_attach_stops_before_a_hot_restart
+  # Puma fires before_restart for a phased restart or a refork too, in a master
+  # that keeps running: the reporter must not stop. A hot restart execs, which
+  # ends the thread on its own.
+  def test_attach_keeps_writing_through_before_restart
     l = launcher
     blocks = []
     Dash::Puma::Reporter.attach(l, background: ->(&block) { blocks << block }, env: @env, log: StringIO.new)
     thread = Thread.new { blocks.fetch(0).call }
+    wait_until { File.exist?(File.join(@dir, "booted")) }
 
     l.events.fire_before_restart!
+    first = JSON.parse(File.read(File.join(@dir, "stats.json")))["at"]
+    wait_until { JSON.parse(File.read(File.join(@dir, "stats.json")))["at"] != first }
 
-    assert thread.join(2), "the reporter did not stop before the restart"
+    assert thread.alive?
   ensure
-    thread&.kill
+    l&.events&.fire_after_stopped!
+    thread&.join(2)
   end
 
   private

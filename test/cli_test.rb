@@ -56,6 +56,18 @@ class CLITest < Minitest::Test
     assert_match(/no stats file at .*nope\.json: is Puma running with `plugin :dash`\?/, @err.string)
   end
 
+  def test_a_file_that_is_not_json_is_an_error_not_a_trace
+    File.write(@stats, "{half")
+
+    assert_equal 1, run_cli("stats")
+    assert_match(/cannot read .*stats\.json: /, @err.string)
+  end
+
+  def test_an_unreadable_path_is_an_error_not_a_trace
+    assert_equal 1, run_cli("stats", "--path", @dir)
+    assert_match(/cannot read /, @err.string)
+  end
+
   def test_usage
     assert_equal 0, run_cli("--help")
     assert_match(/Usage: dash-puma stats \[--json\] \[--path PATH\]/, @out.string)

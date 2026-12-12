@@ -57,6 +57,9 @@ module Dash
         rescue Errno::ENOENT
           @err.puts "no stats file at #{path}: is Puma running with `plugin :dash`?"
           1
+        rescue SystemCallError, JSON::ParserError => e
+          @err.puts "cannot read #{path}: #{e.message}"
+          1
         end
 
         def summary(stats)

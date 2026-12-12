@@ -13,6 +13,9 @@ module Dash
     class Source
       STATUS_KEYS = %i[backlog running pool_capacity busy_threads max_threads requests_count].freeze
 
+      # The runner is not one this adapter knows: a Puma release moved its internals.
+      class UnsupportedPuma < StandardError; end
+
       def initialize(launcher)
         @launcher = launcher
       end
@@ -45,7 +48,15 @@ module Dash
       private
         def options = @launcher.options
 
-        def runner = @launcher.instance_variable_get(:@runner)
+        # Raises rather than guess: a moved runner must show up as a logged failure,
+        # never as a healthy-looking single-mode file with nothing booted.
+        def runner
+          runner = @launcher.instance_variable_get(:@runner)
+          return runner if (defined?(::Puma::Cluster) && runner.is_a?(::Puma::Cluster)) ||
+                           (defined?(::Puma::Single) && runner.is_a?(::Puma::Single))
+
+          raise UnsupportedPuma, "dash-puma cannot read Puma #{::Puma::Const::PUMA_VERSION}'s runner (#{runner.class})"
+        end
 
         def cluster? = defined?(::Puma::Cluster) && runner.is_a?(::Puma::Cluster)
 
@@ -56,7 +67,8 @@ module Dash
           runner.workers.dup.map do |handle|
             status = handle.last_status
             { index: handle.index, pid: handle.pid, phase: handle.phase, booted: handle.booted?,
-              last_checkin: handle.last_checkin, **STATUS_KEYS.to_h { |key| [ key, status[key] ] } }
+              shutting_down: handle.term?, last_checkin: handle.last_checkin,
+              **STATUS_KEYS.to_h { |key| [ key, status[key] ] } }
           end
         end
 
@@ -64,7 +76,7 @@ module Dash
           server = runner.instance_variable_get(:@server)
           running = server&.running
           status = running.nil? ? {} : single_status(server)
-          { index: 0, pid: Process.pid, phase: 0, booted: !running.nil?,
+          { index: 0, pid: Process.pid, phase: 0, booted: !running.nil?, shutting_down: false,
             last_checkin: running.nil? ? nil : Time.now, **STATUS_KEYS.to_h { |key| [ key, status[key] ] } }
         end
 

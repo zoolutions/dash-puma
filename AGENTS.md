@@ -25,7 +25,7 @@ plugins (`.claude/settings.json`), which act on the facts in `## Workflow` below
 3. **NO bare `Puma` inside `module Dash::Puma`** — it resolves to `Dash::Puma`; write `::Puma`
 4. **NO listener, socket, token or HTTP endpoint** — the file is the only interface; signals stay dash's job
 5. **NO breaking change to the stats file without bumping `schema`** — dash reads it; fields are only added
-6. **NO exception out of the reporter loop** — a failed tick is logged to stderr and retried; reporting never takes the master down. Nothing in `Reporter#stop` may take a Mutex (Puma calls it from its SIGTERM trap)
+6. **NO exception out of the reporter loop** — a failed tick is logged to stderr and retried; reporting never takes the master down. Nothing in `Reporter#stop` may take a Mutex (Puma calls it from its SIGTERM trap). Never stop on `before_restart`: Puma fires it for phased restarts and reforks in a master that keeps running
 7. **NO new runtime dependency** — the gem ships into production bundles
 
 ### Always Do

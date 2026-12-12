@@ -39,7 +39,7 @@ class SourceTest < Minitest::Test
                  [ source.mode, source.workers_target, source.phase, source.threads,
                    source.worker_shutdown_timeout, source.force_shutdown_after, source.preload_app ]
     assert_equal ::Puma::Const::PUMA_VERSION, source.puma_version
-    assert_equal({ index: 0, pid: 4242, phase: 0, booted: true, last_checkin: handle.last_checkin,
+    assert_equal({ index: 0, pid: 4242, phase: 0, booted: true, shutting_down: false, last_checkin: handle.last_checkin,
                    backlog: 1, running: 3, pool_capacity: 2, busy_threads: 1, max_threads: 3, requests_count: 7 },
                  source.workers.first)
     assert_equal [ 1, false, nil ], source.workers.last.values_at(:index, :booted, :busy_threads)
@@ -77,7 +77,7 @@ class SourceTest < Minitest::Test
     source = Dash::Puma::Source.new(launcher)
 
     assert_equal [ "single", 1, false ], [ source.mode, source.workers_target, source.preload_app ]
-    assert_equal [ { index: 0, pid: Process.pid, phase: 0, booted: false, last_checkin: nil, backlog: nil, running: nil,
+    assert_equal [ { index: 0, pid: Process.pid, phase: 0, booted: false, shutting_down: false, last_checkin: nil, backlog: nil, running: nil,
                      pool_capacity: nil, busy_threads: nil, max_threads: nil, requests_count: nil } ],
                  source.workers
   end
@@ -106,6 +106,30 @@ class SourceTest < Minitest::Test
   ensure
     3.times { release << true } if release
     server&.stop(true)
+  end
+
+  def test_a_worker_sent_term_is_shutting_down
+    l = launcher(workers: 2)
+    handle = ::Puma::Cluster::WorkerHandle.new(0, nil, 0, l.options)
+    handle.boot!
+    runner(l).workers << handle
+    handle.term!
+
+    assert_equal [ true, true ], Dash::Puma::Source.new(l).workers.first.values_at(:booted, :shutting_down)
+  end
+
+  def test_single_mode_is_never_shutting_down
+    refute Dash::Puma::Source.new(launcher).workers.first[:shutting_down]
+  end
+
+  # A Puma that moved the runner must fail loudly (the tick logs it), never
+  # report a healthy-looking empty single-mode file.
+  def test_an_unknown_runner_raises
+    l = launcher
+    l.instance_variable_set(:@runner, nil)
+
+    error = assert_raises(Dash::Puma::Source::UnsupportedPuma) { Dash::Puma::Source.new(l).workers }
+    assert_match(/#{Regexp.escape(::Puma::Const::PUMA_VERSION)}/, error.message)
   end
 
   private

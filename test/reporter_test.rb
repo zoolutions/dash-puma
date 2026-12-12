@@ -24,8 +24,8 @@ class ReporterTest < Minitest::Test
   def test_writes_the_files_every_interval_until_stopped
     reporter.start
     wait_until { File.exist?(@settings.booted_path) }
-    first = File.stat(@settings.stats_path).ino
-    wait_until { File.stat(@settings.stats_path).ino != first }
+    first = JSON.parse(File.read(@settings.stats_path))["at"]
+    wait_until { JSON.parse(File.read(@settings.stats_path))["at"] != first }
 
     @reporter.stop
     @reporter.join
@@ -83,6 +83,24 @@ class ReporterTest < Minitest::Test
     refute @reporter.alive?
   ensure
     Signal.trap("USR2", previous || "DEFAULT")
+  end
+
+  # stderr closed under the master (EPIPE) must not end the loop either.
+  def test_a_log_that_cannot_be_written_does_not_end_the_loop
+    calls = 0
+    writer = Object.new
+    writer.define_singleton_method(:write) do |**|
+      calls += 1
+      raise Errno::ENOSPC if calls < 3
+    end
+    log = Object.new
+    log.define_singleton_method(:puts) { |*| raise Errno::EPIPE }
+    @reporter = Dash::Puma::Reporter.new(writer, settings: @settings, log: log)
+    @reporter.start
+
+    wait_until { calls >= 4 }
+
+    assert @reporter.alive?
   end
 
   private

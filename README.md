@@ -41,7 +41,8 @@ removed, and a change that breaks a reader bumps `schema`.
   "threads": { "min": 3, "max": 3 },
   "shutdown": { "worker_shutdown_timeout": 30, "force_shutdown_after": null },
   "preload_app": true,
-  "workers": [ { "index": 0, "pid": 12, "phase": 0, "booted": true, "last_checkin": "2026-12-12T10:00:00.000Z",
+  "workers": [ { "index": 0, "pid": 12, "phase": 0, "booted": true, "shutting_down": false,
+                 "last_checkin": "2026-12-12T10:00:00.000Z",
                  "backlog": 0, "running": 3, "pool_capacity": 1, "busy_threads": 2, "max_threads": 3,
                  "requests_count": 1042, "rss_bytes": 512000000, "pss_bytes": 301000000 } ] }
 ```
@@ -52,18 +53,22 @@ removed, and a change that breaks a reader bumps `schema`.
 | `pid` | The Puma master's PID (1 when Puma is the container's entrypoint) |
 | `mode` | `cluster`, or `single` when Puma runs without workers |
 | `workers_target` | Puma's `workers` setting, which TTIN and TTOU move (never below 1). `1` in single mode |
-| `booted_workers` | Workers that have booted |
+| `booted_workers` | Workers that have booted and are not shutting down |
 | `phase` | The phased-restart generation |
 | `threads` | Puma's `threads min, max` |
 | `shutdown.worker_shutdown_timeout` | Seconds Puma waits for a worker to stop before it kills it |
 | `shutdown.force_shutdown_after` | Seconds Puma gives in-flight requests on shutdown; `null` when it waits forever |
 | `workers[]` | One entry per worker, or one for the single-mode server |
+| `workers[].shutting_down` | Puma has sent the worker TERM (after TTOU, or the old phase of a phased restart); it stays in the list until it exits |
 | `workers[].last_checkin` | The worker's last check-in with the master; `null` before the single-mode server runs |
 | `backlog` … `requests_count` | The worker's thread pool at its last check-in; `null` before its first one |
-| `rss_bytes`, `pss_bytes` | From `/proc/<pid>/smaps_rollup`. PSS splits shared pages between the processes sharing them, so it is what a copy-on-write worker really costs. Left out where `/proc` is missing |
+| `rss_bytes`, `pss_bytes` | From `/proc/<pid>/smaps_rollup`. PSS splits shared pages between the processes sharing them, so it is what a copy-on-write worker really costs. Read at most every 15 seconds per worker (the kernel walks the whole address space, about 30 ms for a 1.5 GB process). Left out where `/proc` is missing |
 
 A cluster worker checks in every `worker_check_interval` (Puma's default is 5 seconds), so its numbers
 are up to that old.
+
+The file keeps up through TTIN and TTOU, a phased restart (USR1), a `fork_worker` refork (URG) and a
+hot restart (USR2, which execs the master: the new process starts writing again).
 
 ### The `booted` file
 

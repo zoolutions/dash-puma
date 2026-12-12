@@ -10,6 +10,7 @@ gem "puma", ENV["PUMA_VERSION"] if ENV["PUMA_VERSION"]
 group :development do
   gem "minitest", "~> 5.25"
   gem "rake", "~> 13.0"
+  gem "railties" # test/railtie_test.rb boots a real Rails app
 end
 
 group :rubocop do

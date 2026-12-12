@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "json"
+require "securerandom"
 require "time"
 
 module Dash
@@ -21,7 +22,7 @@ module Dash
         workers = @source.workers.map { |worker| worker_entry(worker) }
         { schema: SCHEMA, at: iso8601(@clock.call), server: "puma", puma: @source.puma_version, pid: @source.pid,
           mode: @source.mode, workers_target: @source.workers_target,
-          booted_workers: workers.count { |worker| worker[:booted] }, phase: @source.phase,
+          booted_workers: workers.count { |worker| worker[:booted] && !worker[:shutting_down] }, phase: @source.phase,
           threads: @source.threads,
           shutdown: { worker_shutdown_timeout: @source.worker_shutdown_timeout,
                       force_shutdown_after: @source.force_shutdown_after },
@@ -52,15 +53,19 @@ module Dash
 
         # A temp file in the same directory, renamed over the old one: rename is
         # atomic within a filesystem, so a reader gets the old file or the new one.
+        # The temp name is random and created exclusively, so a symlink planted in a
+        # world-writable /tmp is never followed.
         def replace(path, content)
           dir = File.dirname(path)
           FileUtils.mkdir_p(dir)
-          temp = File.join(dir, ".#{File.basename(path)}.#{Process.pid}.tmp")
-          File.write(temp, content, perm: 0o644)
-          File.chmod(0o644, temp)
+          temp = File.join(dir, ".#{File.basename(path)}.#{Process.pid}.#{SecureRandom.hex(6)}.tmp")
+          File.open(temp, File::WRONLY | File::CREAT | File::EXCL, 0o644) do |file|
+            file.chmod(0o644)
+            file.write(content)
+          end
           File.rename(temp, path)
         rescue StandardError
-          FileUtils.rm_f(temp) if temp
+          File.unlink(temp) if temp && File.symlink?(temp) == false && File.exist?(temp)
           raise
         end
     end

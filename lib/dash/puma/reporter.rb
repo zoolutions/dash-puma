@@ -10,12 +10,13 @@ module Dash
 
       # Wires a reporter into a booting Puma: the loop runs in the plugin's
       # background block, which Puma starts in the master only, and it stops on
-      # Puma's after_stopped and before_restart events.
+      # Puma's after_stopped event. Not on before_restart: Puma fires that for a
+      # phased restart and a refork too, in a master that keeps running. A hot
+      # restart execs, which ends the thread with the old process image.
       def self.attach(launcher, background:, env: ENV, log: $stderr)
         reporter = new(StatsWriter.new(Source.new(launcher)), settings: Settings.from_env(env, log: log), log: log)
         background.call { reporter.run }
         launcher.events.after_stopped { reporter.stop }
-        launcher.events.before_restart { reporter.stop }
         reporter
       end
 
@@ -61,13 +62,20 @@ module Dash
         # One line per new failure, not one every tick.
         def failed(error)
           message = "#{error.class}: #{error.message}"
-          @log.puts "[dash-puma] cannot write #{@settings.stats_path}: #{message}" unless message == @failure
+          log "[dash-puma] cannot write #{@settings.stats_path}: #{message}" unless message == @failure
           @failure = message
         end
 
         def recovered
-          @log.puts "[dash-puma] stats file writes recovered"
+          log "[dash-puma] stats file writes recovered"
           @failure = nil
+        end
+
+        # A closed stderr (EPIPE) must not end the loop either.
+        def log(line)
+          @log.puts line
+        rescue IOError, SystemCallError
+          nil
         end
     end
   end

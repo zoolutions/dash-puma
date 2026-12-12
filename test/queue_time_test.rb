@@ -46,6 +46,11 @@ class QueueTimeTest < Minitest::Test
     assert_equal "queue;dur=500", timing(env)
   end
 
+  # Rack joins a repeated header with ", ": the first stamp is the earliest hop.
+  def test_reads_the_first_of_repeated_stamps
+    assert_equal "queue;dur=500", timing("HTTP_X_REQUEST_START" => "t=1700000000000, t=1700000000400")
+  end
+
   def test_clamps_a_future_timestamp_to_zero
     assert_equal "queue;dur=0", timing("HTTP_X_DASH_REQUEST_START" => "t=1700000009000")
   end
