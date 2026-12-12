@@ -83,6 +83,10 @@ Next to the JSON sits a one-line file for shell readers:
 A container shares the host's clock, so a wait loop on the host judges the file's age against its own
 `date +%s`.
 
+Each file is replaced atomically, but not the two as a pair: the booted file follows a moment after
+`stats.json`, so a reader can catch one tick in one file and the previous tick in the other. Read
+each on its own; do not compare them.
+
 ### Puma's counters stay untouched
 
 The gem never calls `Puma.stats`, `Launcher#stats` or `Server#stats`. Each resets Puma's max counters
