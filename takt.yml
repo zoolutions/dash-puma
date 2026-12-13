@@ -1,0 +1,17 @@
+# Takt: https://takt.now/takt-yml/
+# Linux jobs run in .devcontainer/ on any machine of the fleet.
+image: .devcontainer
+# Gemfile.lock is not committed, so nothing else installs the gems. It
+# resolves afresh each job, as CI does (rubygems.org must answer); a few
+# seconds once the /usr/local/bundle volume holds the gems.
+prepare: bundle install --quiet
+
+# A job starts in the caller's subdirectory, so each one cds to the root
+# first. Every job stops at 10 minutes; the suite takes seconds.
+jobs:
+  test:
+    run: root=$(git rev-parse --show-toplevel) && cd "$root" && bundle exec rake test
+    timeout: 10m
+  lint:
+    run: root=$(git rev-parse --show-toplevel) && cd "$root" && bundle exec rubocop --parallel
+    timeout: 10m

@@ -138,6 +138,8 @@ paths:
   "CHANGELOG.md": queue-time
   ".github/**/*": devops
   ".devcontainer/**/*": devops
+  "takt.yml": devops
+  "test/takt_test.rb": devops
   "bin/release": devops
   "rakelib/**/*": devops
   "dash-puma.gemspec": devops
