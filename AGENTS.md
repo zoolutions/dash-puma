@@ -11,7 +11,7 @@ plugins (`.claude/settings.json`), which act on the facts in `## Workflow` below
 
 ## Tech Stack
 
-- **Ruby**: >= 3.2 (CI 3.2–4.0) | **Puma**: >= 7.0, < 11 (CI 7.0.0, ~> 7, ~> 8) | **Rack**: >= 2.2
+- **Ruby**: >= 3.2 (CI 3.2–4.1) | **Puma**: >= 7.0, < 11 (CI 7.0.0, ~> 7, ~> 8) | **Rack**: >= 2.2
 - **Runtime dependencies**: Puma and Rack only — no Rails, no Zeitwerk, no network library
 - **Testing**: Minitest (plain `Minitest::Test`, `minitest/mock`)
 - **Linting**: rubocop-rails-omakase
@@ -92,7 +92,7 @@ Before the first release a human registers the RubyGems pending trusted publishe
 
 - **Verify:** `bundle exec rubocop --parallel` · `bundle exec rake test` · after `.github/**`: `actionlint` and `zizmor .github/workflows/`
 - **Specs:** fast loop `bundle exec ruby -Itest <test file>`; full suite `bundle exec rake test` (seconds; the integration test boots a real Puma on a free port); another Puma line `PUMA_VERSION="~> 7.0" bundle update puma`; two worktrees at once: yes; Takt jobs (`takt.yml`, image `.devcontainer/`) `takt run test`, `takt run lint`
-- **CI:** `CI` workflow — `RuboCop`, `Gem build` (`--strict`, as the release builds), `GitHub Actions audit`, `Tests (Ruby 3.2|3.3|3.4|4.0, Puma ~> 7.0|~> 8.0)` and `Tests (Ruby 3.2, Puma 7.0.0)`; no ruleset or required checks yet, so every check must be green before merge; full suite on the PR; failure report none
+- **CI:** `CI` workflow — `RuboCop`, `Gem build` (`--strict`, as the release builds), `GitHub Actions audit`, `Tests (Ruby 3.2|3.3|3.4|4.0|4.1, Puma ~> 7.0|~> 8.0)` and `Tests (Ruby 3.2, Puma 7.0.0)`; no ruleset or required checks yet, so every check must be green before merge; full suite on the PR; failure report none
 - **Review bot:** cubic
 - **Merge:** squash — `gh pr merge <PR> --squash --delete-branch`
 - **PR contract:** `## Summary` (`Closes #N`), `## Test plan`; labels per `## Labels`; plain Markdown body, `--body-file` for long ones
