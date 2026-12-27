@@ -17,3 +17,4 @@ All notable changes to this project are documented in this file. The format is b
   `X-Request-Start`, less Puma's request-body wait; a Railtie inserts it first in Rails apps.
 - `dash-puma stats [--json] [--path PATH]` prints a summary of the stats file, or the file itself as
   JSON with `--json`.
+- CI runs the suite on Ruby 3.2 to 4.1.
