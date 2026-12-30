@@ -19,8 +19,11 @@ gem "dash-puma"
 plugin :dash
 ```
 
-That is all for a Rails app: a Railtie puts the queue-time middleware first in the stack. Any other
-Rack app adds it itself:
+In Rails, the Railtie keeps the queue timer first even if a later initializer inserts middleware
+at position zero. To opt out, put `config.middleware.delete Dash::Puma::QueueTime` in your
+application configuration.
+
+Other Rack apps add the middleware themselves:
 
 ```ruby
 # config.ru

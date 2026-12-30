@@ -18,3 +18,8 @@ All notable changes to this project are documented in this file. The format is b
 - `dash-puma stats [--json] [--path PATH]` prints a summary of the stats file, or the file itself as
   JSON with `--json`.
 - CI runs the suite on Ruby 3.2 to 4.1.
+
+### Fixed
+
+- Rails initializers that insert middleware at position zero no longer add its runtime to the
+  reported queue time.

@@ -6,7 +6,11 @@ module Dash
     # other middleware spends time on the request.
     class Railtie < ::Rails::Railtie
       initializer "dash_puma.queue_time" do |app|
-        app.config.middleware.insert_before 0, Dash::Puma::QueueTime
+        # Rails applies moves after all inserts. Register ours on the Railtie
+        # stack so the application's own moves and deletes still run last.
+        stack = app.config.app_middleware
+        stack.insert_before 0, Dash::Puma::QueueTime
+        stack.move_before 0, Dash::Puma::QueueTime
       end
     end
   end
